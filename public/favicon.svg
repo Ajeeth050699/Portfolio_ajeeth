@@ -1,66 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="64" height="64" fill="none" role="img" aria-label="Ajeeth R Mechanical Engineering Logo">
   <defs>
-    <radialGradient id="bgGlow" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#2b0c04" />
-      <stop offset="65%" stop-color="#0b0b10" />
+    <radialGradient id="arBg" cx="50%" cy="48%" r="58%">
+      <stop offset="0%" stop-color="#1e0b06" />
+      <stop offset="62%" stop-color="#090a10" />
       <stop offset="100%" stop-color="#050507" />
     </radialGradient>
-    <linearGradient id="frameStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffb800" stop-opacity="0.95" />
-      <stop offset="50%" stop-color="#ff4d1a" />
-      <stop offset="100%" stop-color="#ff7a1a" stop-opacity="0.85" />
+    <linearGradient id="arSteel" x1="16" y1="16" x2="112" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4f3ef" />
+      <stop offset="65%" stop-color="#dfe2ea" />
+      <stop offset="100%" stop-color="#a2a9bb" />
     </linearGradient>
-    <linearGradient id="coreFill" x1="15%" y1="10%" x2="85%" y2="90%">
-      <stop offset="0%" stop-color="#fff5c0" />
-      <stop offset="45%" stop-color="#ffb800" />
+    <linearGradient id="arForge" x1="62" y1="10" x2="104" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff0ad" />
+      <stop offset="34%" stop-color="#ffb800" />
       <stop offset="100%" stop-color="#ff4d1a" />
     </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.5" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
+    <linearGradient id="arBar" x1="30" y1="74" x2="58" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff4d1a" />
+      <stop offset="100%" stop-color="#ffb800" />
+    </linearGradient>
+    <mask id="arPivotMask">
+      <rect width="128" height="128" fill="#fff" />
+      <circle cx="62.5" cy="48" r="12.2" fill="#000" />
+    </mask>
   </defs>
 
-  <!-- Obsidian badge background -->
   <rect
-    x="2"
-    y="2"
-    width="60"
-    height="60"
-    rx="14"
-    fill="url(#bgGlow)"
+    x="3"
+    y="3"
+    width="122"
+    height="122"
+    rx="28"
+    fill="url(#arBg)"
     stroke="#ff4d1a"
-    stroke-opacity="0.32"
-    stroke-width="2"
-  />
-
-  <!-- Outer diamond crest (matches .loader-crest) -->
-  <polygon
-    points="32,10 54,32 32,54 10,32"
-    fill="#ff4d1a"
-    fill-opacity="0.14"
-    stroke="url(#frameStroke)"
+    stroke-opacity="0.38"
     stroke-width="3.5"
-    stroke-linejoin="miter"
   />
 
-  <!-- Subtle corner HUD ticks -->
-  <path
-    d="M11 19 L11 11 L19 11 M45 11 L53 11 L53 19 M53 45 L53 53 L45 53 M19 53 L11 53 L11 45"
-    fill="none"
-    stroke="#f4f3ef"
-    stroke-opacity="0.28"
-    stroke-width="1.8"
-    stroke-linecap="square"
-  />
+  <g transform="translate(64, 64) scale(0.79) translate(-64, -64)">
+    <g mask="url(#arPivotMask)">
+      <!-- Molten 5-tooth CNC involute gear forming the R bowl -->
+      <path
+        d="M 63.55,18.02 L 69.15,18.75 L 74.52,11.43 L 81.63,14.59 L 79.79,23.49 L 82.1,25.29 L 90.29,21.35 L 95.08,27.48 L 89.28,34.47 L 90.47,37.15 L 99.55,37.52 L 100.9,45.18 L 92.49,48.63 L 92.29,51.55 L 100.13,56.14 L 97.73,63.54 L 88.69,62.64 L 87.13,65.12 L 91.91,72.85 L 86.31,78.26 L 78.75,73.22 L 76.58,74.49 L 69.78 61.69 A 15.5 15.5 0 0 0 63.04 32.51 Z"
+        fill="url(#arForge)"
+      />
 
-  <!-- Glowing molten ignition core (matches .brand-mark / .crest-core) -->
-  <polygon
-    points="32,20 44,32 32,44 20,32"
-    fill="url(#coreFill)"
-    filter="url(#glow)"
-  />
+      <!-- Forged molten piston crossbar bridging A-leg into central spine -->
+      <polygon points="44.30,74 57,74 57,86 39.61,86" fill="url(#arBar)" />
+
+      <!-- Central vertical bearing spine (fuses A & R) -->
+      <rect x="56" y="16" width="13" height="92" fill="#f4f3ef" />
+
+      <!-- Left chamfered A-truss leg -->
+      <polygon points="56,16 69,16 33,108 16,108" fill="url(#arSteel)" />
+
+      <!-- Right dynamic R connecting-rod kick leg -->
+      <polygon points="69,71 86.5,71 112,108 92.5,108" fill="url(#arSteel)" />
+    </g>
+
+    <!-- Exact concentric pivot bearing ring & glowing core pin -->
+    <circle cx="62.5" cy="48" r="8.6" stroke="#f4f3ef" stroke-width="2.6" fill="none" />
+    <circle cx="62.5" cy="48" r="3.9" fill="#ffb800" />
+  </g>
 </svg>

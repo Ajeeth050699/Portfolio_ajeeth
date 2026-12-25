@@ -372,6 +372,17 @@ button {
   font-size: 18px;
 }
 
+.brand-logo {
+  flex-shrink: 0;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+}
+
+.brand:hover .brand-logo {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px var(--accent-glow));
+}
+
 .brand-mark {
   width: 10px;
   height: 10px;

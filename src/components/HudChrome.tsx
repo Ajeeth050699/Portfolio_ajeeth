@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useSpring, useMotionValue } from 'framer-motion';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
 import { socials } from '../data/portfolio';
+import { BrandLogo } from './BrandLogo';
 
 export const navSections = [
   { id: 'home', label: 'Home', sector: '01' },
@@ -113,7 +114,7 @@ export function HudChrome({ reduceMotion }: HudChromeProps) {
 
       <header className={`nav ${scrolled ? 'nav-scrolled' : ''}`}>
         <a className="brand" href="#home" onClick={() => setOpen(false)}>
-          <span className="brand-mark" aria-hidden="true" />
+          <BrandLogo size={26} />
           AJEETH R<span className="brand-reg">®</span>
         </a>
 

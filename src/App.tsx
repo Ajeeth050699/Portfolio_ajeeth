@@ -39,6 +39,7 @@ import { ParticleField } from './components/ParticleField';
 import { ProjectMockup } from './components/ProjectMockup';
 import { ContactForm } from './components/ContactForm';
 import { FireLoader } from './components/FireLoader';
+import { BrandLogo } from './components/BrandLogo';
 
 function useCompactViewport(breakpoint = 960) {
   const [compact, setCompact] = useState(() =>
@@ -1174,7 +1175,7 @@ export default function App() {
 
           <footer className="footer">
             <a className="brand" href="#home">
-              <span className="brand-mark" aria-hidden="true" />
+              <BrandLogo size={26} />
               AJEETH R<span className="brand-reg">®</span>
             </a>
             <p className="mono">THINK. DESIGN. ENGINEER. PLAY.</p>
