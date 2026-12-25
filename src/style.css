@@ -2900,6 +2900,128 @@ button {
   color: #ff7b7b;
 }
 
+.field-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tpl-link {
+  word-break: break-all;
+}
+
+.file-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.file-dropzone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.file-dropzone:hover,
+.file-dropzone.is-dragging {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.05);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.1);
+}
+
+.field.has-error .file-dropzone {
+  border-color: #ff4d4d;
+  box-shadow: 0 0 0 3px rgba(255, 77, 77, 0.12);
+}
+
+.file-drop-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.file-drop-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.file-drop-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.file-drop-copy span {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.file-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 77, 26, 0.08);
+  border: 1px solid rgba(255, 77, 26, 0.38);
+}
+
+.file-chip-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.file-chip-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.file-chip-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-chip-size {
+  flex-shrink: 0;
+  font-size: 9px;
+  color: var(--amber);
+}
+
+.file-chip-remove {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.file-chip-remove:hover {
+  color: #ff7b7b;
+  border-color: #ff4d4d;
+  background: rgba(255, 77, 77, 0.14);
+}
+
 .purpose-pills {
   display: flex;
   flex-wrap: wrap;

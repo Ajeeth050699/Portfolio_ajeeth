@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import type { ChangeEvent, DragEvent, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
@@ -11,9 +11,20 @@ import {
   EyeOff,
   RotateCcw,
   Sparkles,
+  Link2,
+  Paperclip,
+  Upload,
+  X,
 } from 'lucide-react';
 
 const RECIPIENT = 'ajuukuty@gmail.com';
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // FormSubmit attachment limit (~10 MB)
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 const PURPOSES = [
   'Job Opportunity',
   'Freelance Project',
@@ -29,6 +40,7 @@ type FormState = {
   purpose: string;
   subject: string;
   message: string;
+  driveLink: string;
   honey: string;
 };
 
@@ -41,11 +53,16 @@ const INITIAL_FORM: FormState = {
   purpose: PURPOSES[0],
   subject: '',
   message: '',
+  driveLink: '',
   honey: '',
 };
 
 export function ContactForm() {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [status, setStatus] = useState<SubmitStatus>('idle');
   const [errorMsg, setErrorMsg] = useState('');
@@ -53,7 +70,7 @@ export function ContactForm() {
 
   const resolvedSubject =
     form.subject.trim() ||
-    `[${form.purpose}] New message from ${form.name.trim() || 'Portfolio Visitor'}`;
+    `Portfolio Inquiry - ${form.purpose} from ${form.name.trim() || 'Portfolio Visitor'}`;
 
   const mailtoHref = `mailto:${RECIPIENT}?subject=${encodeURIComponent(
     resolvedSubject
@@ -68,6 +85,8 @@ export function ContactForm() {
       `Email: ${form.email.trim() || '-'}`,
       `Phone: ${form.phone.trim() || 'Not provided'}`,
       `Purpose: ${form.purpose}`,
+      ...(form.driveLink.trim() ? [`Drive Link: ${form.driveLink.trim()}`] : []),
+      ...(attachment ? [`Attachment: ${attachment.name} (please attach in your mail app)`] : []),
     ].join('\n')
   )}`;
 
@@ -85,8 +104,52 @@ export function ContactForm() {
     if (!form.message.trim() || form.message.trim().length < 10) {
       next.message = 'Please share a short message (at least 10 characters).';
     }
+    if (form.driveLink.trim()) {
+      try {
+        const parsed = new URL(form.driveLink.trim());
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          next.driveLink = 'Enter a valid link starting with https:// or http://';
+        }
+      } catch {
+        next.driveLink = 'Please enter a valid URL (e.g. https://drive.google.com/...).';
+      }
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
+  };
+
+  const applyFile = (file: File | null) => {
+    if (!file) {
+      setAttachment(null);
+      setFileError('');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setAttachment(null);
+      setFileError(
+        `File is ${formatFileSize(file.size)}. Direct email uploads are capped at 10 MB — paste a Drive link above for larger files.`
+      );
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setFileError('');
+    setAttachment(file);
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    applyFile(e.target.files?.[0] ?? null);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    applyFile(e.dataTransfer.files?.[0] ?? null);
+  };
+
+  const clearFile = () => {
+    setAttachment(null);
+    setFileError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const update = (key: keyof FormState, value: string) => {
@@ -105,27 +168,37 @@ export function ContactForm() {
     setErrorMsg('');
 
     try {
+      const formData = new FormData();
+      formData.append('_subject', resolvedSubject);
+      formData.append('_template', 'basic');
+      formData.append('_captcha', 'false');
+      formData.append('_honey', form.honey);
+      formData.append('_replyto', form.email.trim());
+      formData.append('name', form.name.trim());
+      formData.append('email', form.email.trim());
+      formData.append('phone', form.phone.trim() || 'Not provided');
+      formData.append('purpose', form.purpose);
+      formData.append('message', form.message.trim());
+      if (form.driveLink.trim()) {
+        formData.append('drive_link', form.driveLink.trim());
+      }
+      formData.append(
+        'page',
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : 'https://portfolio-ajeeth.onrender.com'
+      );
+      if (attachment) {
+        formData.append('attachment', attachment, attachment.name);
+      }
+
+      // Do NOT set Content-Type manually so the browser includes the multipart boundary
       const res = await fetch(`https://formsubmit.co/ajax/${RECIPIENT}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({
-          _subject: resolvedSubject,
-          _template: 'table',
-          _captcha: 'false',
-          _replyto: form.email.trim(),
-          Greeting: 'Feel free to contact — new inquiry from your interactive portfolio!',
-          Name: form.name.trim(),
-          Email: form.email.trim(),
-          Phone: form.phone.trim() || 'Not provided',
-          Purpose: form.purpose,
-          Subject: form.subject.trim() || '(Auto-generated from purpose)',
-          Message: form.message.trim(),
-          Source: 'AJEETH R® Portfolio v3.5',
-          SubmittedAt: new Date().toLocaleString(),
-        }),
+        body: formData,
       });
 
       const data = await res.json().catch(() => ({}));
@@ -146,6 +219,7 @@ export function ContactForm() {
 
   const handleReset = () => {
     setForm(INITIAL_FORM);
+    clearFile();
     setErrors({});
     setStatus('idle');
     setErrorMsg('');
@@ -212,6 +286,20 @@ export function ContactForm() {
                   <span className="mono">SUBJECT</span>
                   <b>{resolvedSubject}</b>
                 </div>
+                {form.driveLink.trim() && (
+                  <div>
+                    <span className="mono">DRIVE LINK</span>
+                    <b className="tpl-link">{form.driveLink.trim()}</b>
+                  </div>
+                )}
+                {attachment && (
+                  <div>
+                    <span className="mono">ATTACHMENT</span>
+                    <b>
+                      {attachment.name} ({formatFileSize(attachment.size)})
+                    </b>
+                  </div>
+                )}
               </div>
               <div className="mail-tpl-msg">
                 <span className="mono">MESSAGE</span>
@@ -391,6 +479,82 @@ export function ContactForm() {
               />
               {errors.message && <em className="field-err">{errors.message}</em>}
             </label>
+
+            <label className={`field ${errors.driveLink ? 'has-error' : ''}`}>
+              <span className="mono field-icon-label">
+                <Link2 size={11} />
+                DRIVE LINK <small>(OPTIONAL)</small>
+              </span>
+              <input
+                type="url"
+                placeholder="https://drive.google.com/drive/folders/..."
+                value={form.driveLink}
+                onChange={(e) => update('driveLink', e.target.value)}
+                autoComplete="url"
+              />
+              {errors.driveLink && <em className="field-err">{errors.driveLink}</em>}
+            </label>
+
+            {/* File attachment field (last input, accepts all file types) */}
+            <div className={`field ${fileError ? 'has-error' : ''}`}>
+              <div className="field-label-row">
+                <span className="mono field-icon-label">
+                  <Paperclip size={11} />
+                  ATTACH FILE <small>(OPTIONAL · ALL FILES)</small>
+                </span>
+                <span className="mono char-count">MAX 10 MB</span>
+              </div>
+
+              {attachment ? (
+                <div className="file-chip">
+                  <div className="file-chip-meta">
+                    <Paperclip size={14} className="file-chip-icon" />
+                    <span className="file-chip-name">{attachment.name}</span>
+                    <span className="mono file-chip-size">
+                      {formatFileSize(attachment.size)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="file-chip-remove"
+                    onClick={clearFile}
+                    aria-label="Remove attached file"
+                    data-cursor="link"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <label
+                  className={`file-dropzone ${isDragging ? 'is-dragging' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  data-cursor="link"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    name="attachment"
+                    className="file-input-hidden"
+                    onChange={handleFileChange}
+                  />
+                  <Upload size={16} className="file-drop-icon" />
+                  <div className="file-drop-copy">
+                    <strong>Click to upload or drag &amp; drop</strong>
+                    <span>
+                      Accepts all file formats — for files over 10 MB, share a Drive link
+                      above
+                    </span>
+                  </div>
+                </label>
+              )}
+
+              {fileError && <em className="field-err">{fileError}</em>}
+            </div>
 
             {status === 'error' && (
               <div className="form-error-banner" role="alert">
