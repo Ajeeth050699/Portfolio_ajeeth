@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Send,
   CheckCircle2,
@@ -31,6 +31,13 @@ const PURPOSES = [
   'Collaboration',
   'UI / QA Support',
   'General Inquiry',
+] as const;
+
+const SEND_STEPS = [
+  'PACKING PAYLOAD',
+  'ENCRYPTING UPLINK',
+  'ROUTING TO INBOX',
+  'AWAITING HANDSHAKE',
 ] as const;
 
 type FormState = {
@@ -67,6 +74,34 @@ export function ContactForm() {
   const [status, setStatus] = useState<SubmitStatus>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [sendProgress, setSendProgress] = useState(0);
+  const [sendStep, setSendStep] = useState(0);
+  const reduce = useReducedMotion();
+
+  // Animate progress & sequence steps smoothly while transmitting
+  useEffect(() => {
+    if (status !== 'sending') return;
+    setSendProgress(reduce ? 90 : 8);
+    setSendStep(0);
+    if (reduce) return;
+
+    const progressTimer = window.setInterval(() => {
+      setSendProgress((prev) => {
+        if (prev >= 92) return 92;
+        const step = Math.max(1.2, (94 - prev) * 0.14);
+        return Math.min(92, Number((prev + step).toFixed(1)));
+      });
+    }, 120);
+
+    const stepTimer = window.setInterval(() => {
+      setSendStep((prev) => (prev < SEND_STEPS.length - 1 ? prev + 1 : prev));
+    }, 620);
+
+    return () => {
+      window.clearInterval(progressTimer);
+      window.clearInterval(stepTimer);
+    };
+  }, [status, reduce]);
 
   const resolvedSubject =
     form.subject.trim() ||
@@ -166,6 +201,7 @@ export function ContactForm() {
 
     setStatus('sending');
     setErrorMsg('');
+    const startedAt = Date.now();
 
     try {
       const formData = new FormData();
@@ -206,6 +242,17 @@ export function ContactForm() {
         throw new Error(data?.message || 'Unable to send right now. Please try again.');
       }
 
+      // Snap to 100% and give the loader a crisp completion beat before showing success
+      const elapsed = Date.now() - startedAt;
+      const minWait = reduce ? 0 : Math.max(0, 1100 - elapsed);
+      if (minWait > 0) {
+        await new Promise((r) => window.setTimeout(r, minWait));
+      }
+      setSendProgress(100);
+      setSendStep(SEND_STEPS.length - 1);
+      if (!reduce) {
+        await new Promise((r) => window.setTimeout(r, 260));
+      }
       setStatus('success');
     } catch (err) {
       setStatus('error');
@@ -227,6 +274,130 @@ export function ContactForm() {
 
   return (
     <div className="comms-form-card">
+      {/* Cinematic animated transmission loader overlay */}
+      <AnimatePresence>
+        {status === 'sending' && (
+          <motion.div
+            key="transmit-overlay"
+            className="transmit-overlay"
+            role="status"
+            aria-live="polite"
+            aria-label="Sending message"
+            initial={reduce ? undefined : { opacity: 0, backdropFilter: 'blur(0px)' }}
+            animate={{ opacity: 1, backdropFilter: 'blur(10px)' }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="transmit-scanline" aria-hidden="true" />
+
+            <div className="transmit-core">
+              {/* Expanding radar shockwaves */}
+              {!reduce && (
+                <>
+                  <span className="transmit-wave wave-a" aria-hidden="true" />
+                  <span className="transmit-wave wave-b" aria-hidden="true" />
+                </>
+              )}
+
+              {/* Counter-rotating mechanical SVG rings */}
+              <svg className="transmit-ring ring-outer" viewBox="0 0 160 160" aria-hidden="true">
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="72"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.1)"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="68"
+                  fill="none"
+                  stroke="#ff4d1a"
+                  strokeWidth="2.8"
+                  strokeDasharray="36 22 8 22"
+                  strokeLinecap="round"
+                />
+              </svg>
+
+              <svg className="transmit-ring ring-inner" viewBox="0 0 120 120" aria-hidden="true">
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="50"
+                  fill="none"
+                  stroke="#00e5ff"
+                  strokeOpacity="0.7"
+                  strokeWidth="2"
+                  strokeDasharray="28 18"
+                  strokeLinecap="round"
+                />
+                <circle cx="60" cy="10" r="3.5" fill="#ffb800" />
+              </svg>
+
+              <div className="transmit-icon-wrap">
+                <Send size={24} className="transmit-icon" />
+              </div>
+            </div>
+
+            <div className="transmit-meta">
+              <span className="mono transmit-kicker">
+                <i className="hud-dot" />
+                {sendProgress >= 100 ? 'TRANSMISSION CONFIRMED' : 'UPLINK IN PROGRESS'}
+              </span>
+
+              <div className="transmit-step-slot">
+                <AnimatePresence mode="wait">
+                  <motion.strong
+                    key={sendStep}
+                    className="transmit-title"
+                    initial={reduce ? undefined : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {sendProgress >= 100
+                      ? 'DELIVERED TO INBOX'
+                      : sendStep === 0 && attachment
+                      ? 'PACKING MESSAGE & FILE'
+                      : SEND_STEPS[sendStep]}
+                  </motion.strong>
+                </AnimatePresence>
+              </div>
+
+              <div className="transmit-bar-wrap">
+                <div className="transmit-bar-labels mono">
+                  <span>
+                    STEP {String(sendStep + 1).padStart(2, '0')} /{' '}
+                    {String(SEND_STEPS.length).padStart(2, '0')}
+                  </span>
+                  <span className="transmit-pct">
+                    {String(Math.round(sendProgress)).padStart(3, '0')}%
+                  </span>
+                </div>
+                <div className="transmit-bar-track">
+                  <div
+                    className="transmit-bar-fill"
+                    style={{ width: `${sendProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="transmit-packet mono">
+                <span>TO: {RECIPIENT}</span>
+                {attachment && (
+                  <span className="transmit-file">
+                    <Paperclip size={11} />
+                    {attachment.name} · {formatFileSize(attachment.size)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="comms-form-head">
         <div>
           <span className="mono comms-badge">

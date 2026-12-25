@@ -40,6 +40,7 @@ import { ProjectMockup } from './components/ProjectMockup';
 import { ContactForm } from './components/ContactForm';
 import { FireLoader } from './components/FireLoader';
 import { BrandLogo } from './components/BrandLogo';
+import { StudioSection } from './components/StudioSection';
 
 function useCompactViewport(breakpoint = 960) {
   const [compact, setCompact] = useState(() =>
@@ -76,53 +77,6 @@ function ParallaxWatermark({ text, offset = 120 }: { text: string; offset?: numb
       <motion.span className="watermark-text" style={reduce ? undefined : { x, y }}>
         {text}
       </motion.span>
-    </div>
-  );
-}
-
-function AnimatedStat({
-  target,
-  suffix = '',
-  pad = false,
-  label,
-}: {
-  target: number;
-  suffix?: string;
-  pad?: boolean;
-  label: string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: 0.5 });
-  const reduce = useReducedMotion();
-  const [value, setValue] = useState(reduce ? target : 0);
-
-  useEffect(() => {
-    if (!inView || reduce) {
-      if (inView) setValue(target);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const duration = 950;
-    const tick = (now: number) => {
-      const t = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setValue(Math.round(target * eased));
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [inView, target, reduce]);
-
-  const display = pad ? String(value).padStart(2, '0') : String(value);
-
-  return (
-    <div ref={ref} className="stat-box">
-      <b>
-        {display}
-        {suffix}
-      </b>
-      <small className="mono">{label}</small>
     </div>
   );
 }
@@ -164,26 +118,62 @@ function MissionCard({
 }) {
   const cardRef = useRef<HTMLElement | null>(null);
   const reduce = useReducedMotion();
+  const isRevealed = useInView(cardRef, { once: true, amount: 0.08 });
+  const isFocused = useInView(cardRef, { amount: 0.42 });
+  const dir = index % 2 === 0 ? 1 : -1;
 
-  // Scroll-driven card depth + internal 4-layer parallax (tuned gently for small screens)
+  // Scroll-driven card choreography + internal 5-layer parallax (smooth on desktop & mobile)
   const { scrollYProgress } = useScroll({
     target: cardRef,
     offset: ['start end', 'end start'],
   });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 26,
+    mass: 0.35,
+  });
+
   const cardScale = useTransform(
-    scrollYProgress,
+    smoothScroll,
     [0, 0.28, 0.72, 1],
-    compact ? [0.97, 1, 1, 0.985] : [0.94, 1, 1, 0.96]
+    compact ? [0.92, 1, 1, 0.95] : [0.89, 1, 1, 0.94]
+  );
+  const cardY = useTransform(
+    smoothScroll,
+    [0, 0.25, 0.75, 1],
+    compact ? [34, 0, 0, -16] : [48, 0, 0, -24]
+  );
+  const cardX = useTransform(
+    smoothScroll,
+    [0, 0.28, 0.72, 1],
+    compact ? [0, 0, 0, 0] : [-30 * dir, 0, 0, 14 * dir]
   );
   const cardRotateX = useTransform(
-    scrollYProgress,
-    [0, 0.28, 0.78, 1],
-    compact ? [0, 0, 0, 0] : [4, 0, 0, -2.5]
+    smoothScroll,
+    [0, 0.28, 0.74, 1],
+    compact ? [0, 0, 0, 0] : [10, 0, 0, -5]
   );
-  const backY = useTransform(scrollYProgress, [0, 1], compact ? [-22, 22] : [-48, 48]);
-  const midY = useTransform(scrollYProgress, [0, 1], compact ? [18, -18] : [42, -42]);
-  const frontY = useTransform(scrollYProgress, [0, 1], compact ? [28, -28] : [76, -76]);
-  const infoY = useTransform(scrollYProgress, [0, 1], compact ? [0, 0] : [22, -16]);
+  const cardRotateY = useTransform(
+    smoothScroll,
+    [0, 0.28, 0.74, 1],
+    compact ? [0, 0, 0, 0] : [-4.5 * dir, 0, 0, 2 * dir]
+  );
+
+  // Per-card top laser progress bar synchronized with scroll
+  const progressScaleX = useTransform(smoothScroll, [0.08, 0.88], [0, 1]);
+
+  // Multi-layer stage parallax
+  const backY = useTransform(smoothScroll, [0, 1], compact ? [-28, 28] : [-58, 58]);
+  const ghostX = useTransform(smoothScroll, [0, 1], compact ? [-18, 18] : [-34 * dir, 34 * dir]);
+  const reticleRotate = useTransform(smoothScroll, [0, 1], [0, 145 * dir]);
+  const midY = useTransform(smoothScroll, [0, 1], compact ? [24, -24] : [52, -52]);
+  const midScale = useTransform(
+    smoothScroll,
+    [0, 0.5, 1],
+    compact ? [0.94, 1.02, 0.96] : [0.9, 1.03, 0.94]
+  );
+  const frontY = useTransform(smoothScroll, [0, 1], compact ? [32, -32] : [86, -86]);
+  const infoY = useTransform(smoothScroll, [0, 1], compact ? [14, -10] : [30, -22]);
 
   // Interactive 3D mouse tilt on desktop hover
   const tiltX = useMotionValue(0);
@@ -215,6 +205,13 @@ function MissionCard({
       `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.18), transparent 52%)`
   );
 
+  const reveal = isRevealed || Boolean(reduce);
+  const stepMotion = (delay: number) => ({
+    initial: reduce ? undefined : { opacity: 0, y: 18 },
+    animate: reveal ? { opacity: 1, y: 0 } : undefined,
+    transition: { duration: 0.52, delay, ease: [0.22, 1, 0.36, 1] as const },
+  });
+
   return (
     <motion.article
       ref={cardRef}
@@ -224,18 +221,27 @@ function MissionCard({
           ? undefined
           : {
               scale: cardScale,
+              x: cardX,
+              y: cardY,
               rotateX: cardRotateX,
+              rotateY: cardRotateY,
               transformPerspective: 1200,
               zIndex: index + 1,
             }
       }
-      initial={reduce ? undefined : { opacity: 0, y: 44 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      exit={reduce ? undefined : { opacity: 0, scale: 0.95 }}
-      viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-      className={`mission-card tone-${project.tone}`}
+      initial={reduce ? undefined : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={reduce ? undefined : { opacity: 0, scale: 0.94 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className={`mission-card tone-${project.tone} ${isFocused ? 'is-focused' : ''}`}
     >
+      {/* Scroll-synced glowing laser progress bar along top edge */}
+      {!reduce && (
+        <span className="mission-progress-bar" aria-hidden="true">
+          <motion.i style={{ scaleX: progressScaleX }} />
+        </span>
+      )}
+
       <div className="corner-bracket tl" aria-hidden="true" />
       <div className="corner-bracket tr" aria-hidden="true" />
       <div className="corner-bracket bl" aria-hidden="true" />
@@ -253,15 +259,55 @@ function MissionCard({
         data-cursor-label="LAUNCH ↗"
         aria-label={`Open ${project.name}`}
       >
-        {/* Layer 0: Ambient energy field & giant depth index */}
+        {/* Layer 0: Ambient energy field & horizontally gliding giant depth index */}
         <motion.div
           className="stage-layer-back"
           style={reduce ? undefined : { y: backY }}
           aria-hidden="true"
         >
           <div className="stage-grid" />
-          <span className="stage-ghost-num">{project.n}</span>
+          <motion.span
+            className="stage-ghost-num"
+            style={reduce ? undefined : { x: ghostX }}
+          >
+            {project.n}
+          </motion.span>
         </motion.div>
+
+        {/* Scroll-rotated precision mechanical reticle ring behind mockup */}
+        <motion.svg
+          className="stage-reticle"
+          viewBox="0 0 240 240"
+          style={reduce ? undefined : { rotate: reticleRotate }}
+          aria-hidden="true"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r="108"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeDasharray="16 20 4 20"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="84"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.45"
+            strokeWidth="1"
+            strokeDasharray="6 10"
+          />
+          <line x1="120" y1="2" x2="120" y2="20" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="120" y1="220" x2="120" y2="238" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="2" y1="120" x2="20" y2="120" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="220" y1="120" x2="238" y2="120" stroke="currentColor" strokeWidth="1.5" />
+        </motion.svg>
+
+        {/* Vertical radar scanline sweep */}
+        {!reduce && <span className="stage-scanline" aria-hidden="true" />}
 
         {/* Layer 1: Top telemetry strip */}
         <div className="stage-hud-top mono">
@@ -271,7 +317,7 @@ function MissionCard({
           </span>
         </div>
 
-        {/* Layer 2: Bespoke interactive 3D mockup */}
+        {/* Layer 2: Bespoke interactive 3D mockup with scroll scale-pop */}
         <motion.div
           className="stage-layer-mid"
           style={
@@ -279,6 +325,7 @@ function MissionCard({
               ? undefined
               : {
                   y: midY,
+                  scale: midScale,
                   rotateX: smoothTiltX,
                   rotateY: smoothTiltY,
                   transformPerspective: 1000,
@@ -301,34 +348,36 @@ function MissionCard({
         </motion.div>
       </a>
 
-      {/* Mission briefing info with subtle counter-parallax drift */}
+      {/* Mission briefing info with staggered reveal & counter-parallax drift */}
       <motion.div className="mission-info" style={reduce ? undefined : { y: infoY }}>
-        <div className="mission-meta-top mono">
+        <motion.div className="mission-meta-top mono" {...stepMotion(0.05)}>
           <span className="mission-type">{project.type}</span>
           <span className="mission-cat">{project.category}</span>
-        </div>
+        </motion.div>
 
-        <h3>{project.name}</h3>
-        <p className="mission-desc">{project.desc}</p>
+        <motion.h3 {...stepMotion(0.11)}>{project.name}</motion.h3>
+        <motion.p className="mission-desc" {...stepMotion(0.17)}>
+          {project.desc}
+        </motion.p>
 
         <ul className="mission-highlights">
-          {project.highlights.map((item) => (
-            <li key={item}>
+          {project.highlights.map((item, i) => (
+            <motion.li key={item} {...stepMotion(0.22 + i * 0.06)}>
               <Zap size={12} aria-hidden="true" />
               <span>{item}</span>
-            </li>
+            </motion.li>
           ))}
         </ul>
 
-        <div className="mission-stack">
+        <motion.div className="mission-stack" {...stepMotion(0.32)}>
           {project.stack.map((tech) => (
             <span key={tech} className="mono">
               {tech}
             </span>
           ))}
-        </div>
+        </motion.div>
 
-        <div className="mission-specs">
+        <motion.div className="mission-specs" {...stepMotion(0.37)}>
           <div>
             <small className="mono">ROLE</small>
             <p>{project.role}</p>
@@ -337,9 +386,9 @@ function MissionCard({
             <small className="mono">IMPACT</small>
             <p>{project.impact}</p>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="mission-actions">
+        <motion.div className="mission-actions" {...stepMotion(0.42)}>
           <a
             href={project.url}
             target="_blank"
@@ -354,7 +403,7 @@ function MissionCard({
           {project.externalNote && (
             <span className="mono mission-note">{project.externalNote}</span>
           )}
-        </div>
+        </motion.div>
       </motion.div>
     </motion.article>
   );
@@ -522,29 +571,22 @@ export default function App() {
     mouseY.set(y);
   };
 
-  // Sector 02: Studio 3D unfold & horizontal parallax
-  const studioRef = useRef<HTMLElement | null>(null);
-  const { scrollYProgress: studioScroll } = useScroll({
-    target: studioRef,
-    offset: ['start end', 'end start'],
-  });
-  const studioHeadX = useTransform(
-    studioScroll,
-    [0, 0.5, 1],
-    compact ? [0, 0, 0] : [-36, 0, 22]
-  );
-  const studioPanelRotX = useTransform(
-    studioScroll,
-    [0, 0.4, 1],
-    compact ? [0, 0, 0] : [14, 0, -6]
-  );
-
   // Sector 03: Arsenal staggered 3-column parallax
   const arsenalRef = useRef<HTMLElement | null>(null);
   const { scrollYProgress: arsenalScroll } = useScroll({
     target: arsenalRef,
     offset: ['start end', 'end start'],
   });
+
+  // Sector 04: Selected Missions scroll progress rail & header reveal
+  const workRef = useRef<HTMLElement | null>(null);
+  const workHeadRef = useRef<HTMLDivElement | null>(null);
+  const workHeadInView = useInView(workHeadRef, { once: true, amount: 0.1 });
+  const { scrollYProgress: workScroll } = useScroll({
+    target: workRef,
+    offset: ['start 80%', 'end 25%'],
+  });
+  const workProgressScale = useSpring(workScroll, { stiffness: 130, damping: 24 });
 
   // Sector 05: Protocol scroll-drawn energy line + rotating hex nodes
   const processRef = useRef<HTMLDivElement | null>(null);
@@ -791,67 +833,12 @@ export default function App() {
 
         <KineticMarquee />
 
-        {/* ================= SECTOR 02: THE STUDIO (3D UNFOLD + COUNT-UP) ================= */}
-        <section ref={studioRef} className="section studio" id="studio">
-          <ParallaxWatermark text="STUDIO" offset={90} />
-          <div className="section-kicker mono">
-            <span>02 / THE STUDIO</span>
-            <span>INDEPENDENT BY DESIGN</span>
-          </div>
-
-          <div className="studio-layout">
-            <motion.div
-              style={reduce ? undefined : { x: studioHeadX }}
-              initial={reduce ? undefined : { opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <h2 className="display-lg">
-                SMALL STUDIO.
-                <br />
-                <span className="muted-head">BIG DIGITAL</span>
-                <br />
-                <span className="accent">MOMENTUM.</span>
-              </h2>
-            </motion.div>
-
-            <motion.div
-              className="studio-panel"
-              style={
-                reduce
-                  ? undefined
-                  : { rotateX: studioPanelRotX, transformPerspective: 1000 }
-              }
-              initial={reduce ? undefined : { opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.22 }}
-              transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <p className="lead">
-                I’m Ajeeth — a frontend developer who turns complex product ideas into
-                fast, intuitive and visually unforgettable digital interfaces.
-              </p>
-              <p>
-                Across web and mobile builds, I combine React engineering, API
-                integration, motion systems and disciplined manual testing. Whether
-                shipping a SaaS recruitment engine, a civic-tech platform, a published
-                streaming app or a crowd operations system, I own the craft from
-                requirements to live launch.
-              </p>
-
-              <div className="hud-stats">
-                <AnimatedStat target={4} suffix="+" label="YEARS IN IT*" />
-                <AnimatedStat target={44} label="ATS UI SCREENS" />
-                <AnimatedStat target={5} pad label="LIVE PROJECTS" />
-              </div>
-              <small className="mono muted-note">
-                *Overall experience spans frontend development, mobile apps and earlier
-                operational/leadership roles.
-              </small>
-            </motion.div>
-          </div>
-        </section>
+        {/* ================= SECTOR 02: THE STUDIO (ANIMATED GYRO + FLIGHT DECK) ================= */}
+        <StudioSection
+          compact={compact}
+          reduce={Boolean(reduce)}
+          watermark={<ParallaxWatermark text="STUDIO" offset={90} />}
+        />
 
         {/* ================= SECTOR 03: SKILL ARSENAL (STAGGERED PARALLAX COLUMNS) ================= */}
         <section ref={arsenalRef} className="section expertise" id="expertise">
@@ -889,24 +876,62 @@ export default function App() {
           </div>
         </section>
 
-        {/* ================= SECTOR 04: MISSIONS (PARALLAX CARD STACK) ================= */}
-        <section className="section work" id="work">
+        {/* ================= SECTOR 04: MISSIONS (SCROLL-CHOREOGRAPHED DECK) ================= */}
+        <section ref={workRef} className="section work" id="work">
           <ParallaxWatermark text="MISSIONS" offset={140} />
           <div className="section-kicker mono">
             <span>04 / SELECTED MISSIONS</span>
-            <span>LIVE BUILDS &amp; CASE STUDIES</span>
+            <span className="studio-kicker-live">
+              <i className="hud-dot" />
+              LIVE BUILDS &amp; CASE STUDIES
+            </span>
           </div>
 
-          <div className="work-top-row">
-            <h2 className="display-lg">
-              BUILT TO SHIP.
-              <br />
-              <span className="accent">DESIGNED TO PLAY.</span>
+          <div ref={workHeadRef} className="work-top-row">
+            <h2 className="display-lg work-headline">
+              <span className="studio-line-mask">
+                <motion.span
+                  className="studio-line-inner"
+                  initial={reduce ? undefined : { y: '100%', opacity: 0 }}
+                  animate={workHeadInView || reduce ? { y: '0%', opacity: 1 } : undefined}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  BUILT TO SHIP.
+                </motion.span>
+              </span>
+              <span className="studio-line-mask">
+                <motion.span
+                  className="studio-line-inner accent"
+                  initial={reduce ? undefined : { y: '100%', opacity: 0 }}
+                  animate={workHeadInView || reduce ? { y: '0%', opacity: 1 } : undefined}
+                  transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  DESIGNED TO PLAY.
+                </motion.span>
+              </span>
             </h2>
-            <p className="work-lead">
+            <motion.p
+              className="work-lead"
+              initial={reduce ? undefined : { opacity: 0, y: 18 }}
+              animate={workHeadInView || reduce ? { opacity: 1, y: 0 } : undefined}
+              transition={{ duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
               Explore five real-world products across AI SaaS, education, civic tech,
               mobile streaming and crowd operations.
-            </p>
+            </motion.p>
+          </div>
+
+          {/* Scroll-synced Mission Progress Rail */}
+          <div className="work-progress-rail" aria-hidden="true">
+            <span className="work-progress-label mono">MISSION TRACK</span>
+            <div className="work-progress-track">
+              <motion.i
+                style={reduce ? { scaleX: 1 } : { scaleX: workProgressScale }}
+              />
+            </div>
+            <span className="work-progress-count mono">
+              {String(filteredProjects.length).padStart(2, '0')} ACTIVE
+            </span>
           </div>
 
           <div className="filter-bar" role="tablist" aria-label="Filter projects by category">
